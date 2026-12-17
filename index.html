@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo cultural · Generador de cartrons</title>
+<meta name="description" content="Genera cartrons de bingo cultural en PDF per imprimir. Adhoc Cultura i Adhoc Menester.">
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="temes.js"></script>
+<style>
+@font-face{font-family:"Montserrat";src:url("fonts/Montserrat-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Montserrat";src:url("fonts/Montserrat-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+@font-face{font-family:"Montserrat";src:url("fonts/Montserrat-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"Anton";src:url("fonts/Anton-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+/* Identitat Adhoc Menester: groc i negre sobre fons paper, Anton per a titulars i Montserrat per al text.
+   Layout: barra groga a dalt; controls a l'esquerra i previsualització fidel del PDF a la dreta. */
+:root{
+  --groc:#FFD600;
+  --negre:#1a1a1a;
+  --fons:#FDFBF5;
+  --oliva:#7a6e00;
+  --linia:#1a1a1a;
+  --suau:#e9e4d6;
+  --muted:#5f5a4e;
+  --display:"Anton", Impact, "Arial Narrow", sans-serif;
+  --body:"Montserrat", Arial, Helvetica, sans-serif;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+button{color:var(--negre)}
+html,body{margin:0;height:100%}
+body{background:var(--fons);color:var(--negre);font-family:var(--body);font-size:15px;line-height:1.45}
+a{color:var(--negre)}
+header.brand{background:var(--groc);border-bottom:2px solid var(--negre);padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header.brand .t{display:flex;align-items:center;gap:14px}
+header.brand h1{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;margin:0;letter-spacing:.01em;text-transform:uppercase}
+header.brand .sub{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+header.brand .logos{display:flex;gap:16px;align-items:center;background:#fff;border:2px solid var(--negre);border-radius:8px;padding:6px 12px}
+header.brand .logos img{height:34px;width:auto;display:block}
+.app{display:grid;grid-template-columns:minmax(320px,410px) 1fr;min-height:calc(100% - 66px)}
+aside{border-right:2px solid var(--negre);padding:18px 20px 40px;overflow:auto;background:#fff}
+main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:14px;min-width:0}
+section.blk{border-top:2px solid var(--negre);padding:14px 0 8px}
+section.blk:first-child{border-top:0;padding-top:0}
+section.blk h2{font-family:var(--display);font-weight:400;font-size:20px;letter-spacing:.02em;text-transform:uppercase;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+section.blk h2 .n{font-family:var(--body);font-size:12px;font-weight:700;color:var(--oliva);letter-spacing:.12em}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+input[type=text],input[type=number],textarea,select{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:2px solid var(--negre);border-radius:8px;background:#fff;color:var(--negre)}
+textarea{resize:vertical;min-height:64px;line-height:1.4}
+textarea#items{min-height:220px;font-size:13.5px}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--groc);outline-offset:2px;box-shadow:0 0 0 5px var(--negre)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--negre);background:#fff;color:var(--negre);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=true]{background:var(--groc)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:2px solid var(--negre);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;font:inherit;font-size:13.5px;font-weight:700;padding:7px 0;cursor:pointer;color:var(--negre);border-right:2px solid var(--negre)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--groc)}
+.check{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:500;margin:8px 0}
+.check input{accent-color:var(--negre);width:17px;height:17px}
+.counter{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-top:5px;color:var(--muted)}
+.counter.warn{color:#B23A34;font-weight:700}
+.dominis{display:flex;flex-wrap:wrap;gap:6px}
+.dom{border:2px solid var(--negre);background:#fff;color:var(--negre);border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.dom i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.dom[aria-pressed=true]{background:var(--negre);color:#fff}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.toolbar .left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{font:inherit;font-weight:700;font-size:14.5px;padding:10px 16px;border-radius:8px;border:2px solid var(--negre);background:#fff;color:var(--negre);cursor:pointer;text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{background:var(--suau)}
+.btn.primary{background:var(--groc)}
+.btn.primary:hover{background:#f2cb00}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.pager{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.pager button{width:34px;height:34px;border-radius:8px;border:2px solid var(--negre);background:#fff;cursor:pointer;font:inherit;font-weight:700}
+.pager button:disabled{opacity:.35;cursor:default}
+.summary{font-size:13.5px;color:var(--muted)}
+.summary b{color:var(--negre)}
+.stage{flex:1;display:flex;justify-content:center;align-items:flex-start;min-height:420px}
+.sheet{background:#fff;border:2px solid var(--negre);border-radius:4px;box-shadow:6px 6px 0 var(--negre);width:100%;max-width:560px}
+.sheet svg{display:block;width:100%;height:auto}
+.loading{padding:60px 20px;text-align:center;color:var(--muted)}
+.msg{font-size:13.5px;padding:10px 12px;border-radius:8px;background:#fff;border:2px solid var(--negre);display:none}
+.msg.show{display:block}
+.msg.ok{background:var(--groc)}
+.promo{border:2px solid var(--negre);border-radius:8px;background:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13.5px}
+.promo b{font-family:var(--display);font-weight:400;font-size:17px;text-transform:uppercase;letter-spacing:.02em;display:block}
+@media (max-width:880px){
+  .app{grid-template-columns:1fr}
+  aside{border-right:0;border-bottom:2px solid var(--negre)}
+}
+@media (prefers-reduced-motion:no-preference){.chip,.btn,.seg button,.dom{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="t">
+    <svg width="36" height="36" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="12" r="10" fill="#fff" stroke="#1a1a1a" stroke-width="2"/><circle cx="11" cy="9" r="2.2" fill="#1a1a1a"/><circle cx="18.5" cy="8" r="1.8" fill="#1a1a1a"/><circle cx="16" cy="14.5" r="2.2" fill="#1a1a1a"/><circle cx="10" cy="15" r="1.5" fill="#1a1a1a"/><path d="M9 28 L15 20 L21 28 Z" fill="#fff" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div>
+      <h1>Bingo cultural</h1>
+      <div class="sub">Generador de cartrons en PDF</div>
+    </div>
+  </div>
+  <div class="logos">
+    <img src="img/logo-adhoc-cultura.png" alt="Adhoc Cultura">
+    <img src="img/logo-adhoc-menester.png" alt="Adhoc Menester">
+  </div>
+</header>
+
+<div class="app">
+<aside>
+  <section class="blk">
+    <h2><span class="n">01</span> Temàtica</h2>
+    <div class="chips" id="themes" role="group" aria-label="Temàtica del bingo"></div>
+    <p class="hint">Cada temàtica porta un joc de frases. Pots editar-les totes a sota.</p>
+  </section>
+
+  <section class="blk">
+    <h2><span class="n">02</span> Contingut</h2>
+    <label for="title">Títol</label>
+    <input type="text" id="title">
+    <label for="intro">Instrucció</label>
+    <input type="text" id="intro">
+    <div class="row">
+      <div><label for="linia">Premi per línia</label><input type="text" id="linia"></div>
+      <div><label for="bingo">Premi per bingo</label><input type="text" id="bingo"></div>
+    </div>
+    <label for="items">Caselles (una per línia)</label>
+    <textarea id="items"></textarea>
+    <div class="counter" id="counter"></div>
+    <label for="bonus">Franja BONUS del cartró</label>
+    <textarea id="bonus" rows="2"></textarea>
+  </section>
+
+  <section class="blk">
+    <h2><span class="n">03</span> Format</h2>
+    <label id="lbl-size">Mida de la graella</label>
+    <div class="seg" id="size" role="group" aria-labelledby="lbl-size">
+      <button type="button" data-v="3">3 × 3</button>
+      <button type="button" data-v="4">4 × 4</button>
+      <button type="button" data-v="5">5 × 5</button>
+    </div>
+    <div class="row">
+      <div><label for="count">Nombre de cartrons</label><input type="number" id="count" min="1" max="120"></div>
+      <div><label for="perPage">Cartrons per pàgina</label><select id="perPage"><option value="1">1</option><option value="2">2</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="format">Paper</label><select id="format"><option value="a5">A5</option><option value="a4">A4</option></select></div>
+      <div><label for="ink">Tinta</label><select id="ink"><option value="color">Color</option><option value="bn">Blanc i negre</option></select></div>
+    </div>
+    <label id="lbl-dom">Color del domini Menester</label>
+    <div class="dominis" id="dominis" role="group" aria-labelledby="lbl-dom"></div>
+    <label class="check"><input type="checkbox" id="free"> Caselles lliures amb el logo (2, 3 o 4 segons la mida)</label>
+    <label class="check"><input type="checkbox" id="numbered"> Numerar els cartrons</label>
+  </section>
+
+  <section class="blk">
+    <h2><span class="n">04</span> Bonus track</h2>
+    <label class="check"><input type="checkbox" id="showTrack"> Afegir el bonus track a cada pàgina</label>
+    <label for="trackTitle">Títol</label>
+    <input type="text" id="trackTitle">
+    <label for="track">Reptes (una línia per repte)</label>
+    <textarea id="track" rows="4"></textarea>
+    <label for="trackEnd">Frase final</label>
+    <input type="text" id="trackEnd">
+  </section>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <div class="left">
+      <button type="button" class="btn" id="shuffle">Barreja els cartrons</button>
+      <button type="button" class="btn primary" id="download">Descarrega el PDF</button>
+      <button type="button" class="btn" id="reset">Restaura la temàtica</button>
+    </div>
+    <div class="pager">
+      <button type="button" id="prev" aria-label="Pàgina anterior">‹</button>
+      <span id="pageInfo">Pàgina 1 de 1</span>
+      <button type="button" id="next" aria-label="Pàgina següent">›</button>
+    </div>
+  </div>
+  <div class="summary" id="summary"></div>
+  <div class="msg" id="msg" role="status"></div>
+  <div class="stage"><div class="sheet" id="sheet"><div class="loading">Carregant tipografies i logos…</div></div></div>
+  <div class="promo">
+    <div><b>Juga-hi des del mòbil</b>La versió interactiva obre un cartró a l’atzar i el marques durant la reunió.</div>
+    <a class="btn" id="interactiu" href="#">Obre la versió interactiva</a>
+  </div>
+</main>
+</div>
+
+<script>
+/* Adreça de la versió interactiva. Canvia-la si el repositori té un altre nom. */
+const URL_INTERACTIU = "https://adhoc-cultura.github.io/Bingo-Cultural-Interactiu/";
+
+const THEMES = window.BINGO_TEMES, M = window.MENESTER;
+const STORE_KEY = "bingo-cultural-generador-v3";
+const PT = 0.3528;
+const { jsPDF } = window.jspdf || {};
+let S, page = 0, ready = false;
+const ASSETS = { fonts:{}, logos:{} };
+const FONT_FILES = { reg:"fonts/Montserrat-Regular.ttf", bold:"fonts/Montserrat-Bold.ttf", anton:"fonts/Anton-Regular.ttf" };
+
+function defaults(k){
+  const t = THEMES[k];
+  return { theme:k, title:t.title, intro:t.intro, linia:t.linia, bingo:t.bingo, bonus:t.bonus, items:t.items.join("\n"),
+    trackTitle:t.trackTitle, track:t.track.join("\n"), trackEnd:t.trackEnd, domini:t.domini,
+    size:4, count:8, perPage:2, format:"a5", ink:"color", free:true, numbered:true, showTrack:true,
+    seed:Math.floor(Math.random()*1e9) };
+}
+function load(){
+  S = defaults(Object.keys(THEMES)[0]);
+  try{ const o = JSON.parse(localStorage.getItem(STORE_KEY)||"null"); if(o && THEMES[o.theme]) S = Object.assign(defaults(o.theme), o); }catch(e){}
+  const q = new URLSearchParams(location.search), t = q.get("tema"), mida = +q.get("mida");
+  if(THEMES[t] && t !== S.theme) S = Object.assign(defaults(t), {size:S.size, count:S.count, perPage:S.perPage, format:S.format, ink:S.ink});
+  if([3,4,5].includes(mida)) S.size = mida;
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ---------- Recursos ---------- */
+function bufToB64(buf){ const b = new Uint8Array(buf); let s = ""; for(let i=0;i<b.length;i+=0x8000) s += String.fromCharCode.apply(null, b.subarray(i,i+0x8000)); return btoa(s); }
+async function loadAssets(){
+  await Promise.all(Object.entries(FONT_FILES).map(async([k,u])=>{ const r = await fetch(u); if(!r.ok) throw new Error(u); ASSETS.fonts[k] = bufToB64(await r.arrayBuffer()); }));
+  await Promise.all([["adhoc","img/logo-adhoc-cultura.png"],["menester","img/logo-adhoc-menester.png"]].map(([k,u])=>new Promise((res,rej)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext("2d"); x.drawImage(img,0,0);
+      const color = c.toDataURL("image/png");
+      const d = x.getImageData(0,0,c.width,c.height), p = d.data;
+      for(let i=0;i<p.length;i+=4){ const l = 0.3*p[i]+0.59*p[i+1]+0.11*p[i+2]; const v = l > 200 ? 225 : l; p[i]=p[i+1]=p[i+2]=v; }
+      x.putImageData(d,0,0);
+      ASSETS.logos[k] = { color, bn:c.toDataURL("image/png"), w:img.naturalWidth, h:img.naturalHeight };
+      res();
+    };
+    img.onerror = ()=>rej(new Error(u)); img.src = u;
+  })));
+}
+function registerFonts(doc){
+  doc.addFileToVFS("Montserrat-Regular.ttf", ASSETS.fonts.reg); doc.addFont("Montserrat-Regular.ttf","Montserrat","normal");
+  doc.addFileToVFS("Montserrat-Bold.ttf", ASSETS.fonts.bold); doc.addFont("Montserrat-Bold.ttf","Montserrat","bold");
+  doc.addFileToVFS("Anton-Regular.ttf", ASSETS.fonts.anton); doc.addFont("Anton-Regular.ttf","Anton","normal");
+}
+let meter = null;
+function setF(doc, f, pt){ if(f==="anton") doc.setFont("Anton","normal"); else doc.setFont("Montserrat", f==="bold"?"bold":"normal"); doc.setFontSize(pt); }
+
+/* ---------- Atzar amb llavor ---------- */
+function rng(seed){ let a = seed>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const itemList = ()=> S.items.split("\n").map(s=>s.trim()).filter(Boolean);
+const freeCount = ()=> S.free ? (window.BINGO_LLIURES[S.size] || 0) : 0;
+const needed = ()=> S.size*S.size - freeCount();
+function buildCards(){
+  const items = itemList(), r = rng(S.seed), out = [];
+  for(let c=0;c<S.count;c++){
+    let pool = [];
+    while(pool.length < needed() && items.length){
+      const a = items.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+      pool = pool.concat(a);
+    }
+    pool = pool.slice(0, needed());
+    if(freeCount()) for(const p of window.posicionsLliures(S.size, freeCount(), r)) pool.splice(p, 0, null);
+    out.push({cells:pool, num:c+1});
+  }
+  return out;
+}
+function pages(){ const c = buildCards(), o = []; for(let i=0;i<c.length;i+=S.perPage) o.push(c.slice(i,i+S.perPage)); return o; }
+
+/* ---------- Mesura de text ---------- */
+function wrap(t, w, pt, f){ setF(meter, f, pt); return meter.splitTextToSize(t, w); }
+function tw(t, pt, f, cs){ setF(meter, f, pt); return meter.getTextWidth(t) + (cs ? cs*(t.length-1) : 0); }
+function fit(t, w, h, maxPt, minPt, f){
+  for(let pt=maxPt; pt>=minPt; pt-=0.25){
+    const lines = wrap(t, w, pt, f), lh = pt*PT*1.2;
+    if(lines.length*lh <= h && Math.max(...lines.map(l=>tw(l,pt,f))) <= w+0.01) return {lines, pt, lh};
+  }
+  return {lines:wrap(t, w, minPt, f), pt:minPt, lh:minPt*PT*1.2};
+}
+function centered(ops, F, cx, cy, color, f){
+  const sz = F.pt*PT, first = cy - F.lines.length*F.lh/2 + (F.lh - sz)/2 + sz*0.78;
+  ops.push({t:"text", lines:F.lines, x:cx, y:first, pt:F.pt, lh:F.lh, color, f, align:"center"});
+}
+
+/* ---------- Maquetació (mm) ---------- */
+function layoutPage(cards, pi, total){
+  const A4 = S.format==="a4", W = A4?210:148, H = A4?297:210, k = A4?1.35:1, m = 10*k, ops = [];
+  const col = S.ink==="color";
+  const ink = M.negre, yellow = col ? M.groc : "#e3e3e3", accent = col ? M.dominis[S.domini] : M.negre, grey = "#666666";
+
+  // Capçalera
+  const iS = 15*k;
+  bombo(ops, m, m, iS, ink, yellow, accent);
+  const tx = m + iS + 4.5*k, tW = W - m - tx;
+  const eyePt = 5.8*k, eyeCs = 0.35*k, eyeY = m + eyePt*PT*0.8;
+  ops.push({t:"rect", x:tx, y:eyeY - eyePt*PT*0.72, w:eyePt*PT*0.72, h:eyePt*PT*0.72, fill:accent});
+  ops.push({t:"text", lines:[("Adhoc Menester · " + THEMES[S.theme].label).toUpperCase()], x:tx + eyePt*PT*0.72 + 1.6*k, y:eyeY, pt:eyePt, f:"bold", color:ink, cs:eyeCs});
+  const titleF = fit(S.title.toUpperCase(), tW, 30, 17*k, 10, "anton");
+  let y = eyeY + 1.6*k + titleF.pt*PT*0.92;
+  ops.push({t:"text", lines:[titleF.lines[0]], x:tx, y, pt:titleF.pt, f:"anton", color:ink});
+  const rPt = 7.6*k, rlh = rPt*PT*1.3;
+  const rl = [S.intro, [S.linia.trim().replace(/\.$/,""), S.bingo].filter(s=>s.trim()).join(" / ")].filter(s=>s.trim()).flatMap(l=>wrap(l, tW, rPt, "reg"));
+  y += 1.4*k + rlh;
+  ops.push({t:"text", lines:rl, x:tx, y, pt:rPt, lh:rlh, f:"reg", color:ink});
+  const headB = Math.max(m + iS, y + (rl.length-1)*rlh) + 3*k;
+  ops.push({t:"rect", x:m, y:headB, w:W-2*m, h:0.8*k, fill:ink});
+
+  // Peu
+  const fH = 9*k, fTop = H - m - fH;
+  ops.push({t:"line", x1:m, y1:fTop-1.6*k, x2:W-m, y2:fTop-1.6*k, stroke:ink, lw:0.3});
+  logo(ops, "adhoc", m, fTop + 0.4*k, fH - 0.4*k, "left", col);
+  logo(ops, "menester", W-m, fTop + 0.4*k, fH - 0.4*k, "right", col);
+  if(total>1) ops.push({t:"text", lines:[(pi+1)+" / "+total], x:W/2, y:fTop + fH/2 + 1.2*k, pt:6.5*k, f:"bold", color:grey, align:"center"});
+
+  // Bonus track
+  let tTop = fTop - 3.2*k;
+  const ti = S.track.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(S.showTrack && (ti.length || S.trackTitle.trim())){
+    const tp = 7.4*k, tlh = tp*PT*1.5, hp = 10*k;
+    const hh = hp*PT*1.25, rows = ti.length + (S.trackEnd.trim()?1:0);
+    tTop = fTop - 3.2*k - hh - rows*tlh;
+    let yy = tTop + hp*PT*0.95;
+    ops.push({t:"text", lines:[S.trackTitle.toUpperCase()], x:m, y:yy, pt:hp, f:"anton", color:ink});
+    yy += hh*0.35 + tlh;
+    ti.forEach(it=>{ const b = tp*PT*0.78; ops.push({t:"rect", x:m, y:yy-b, w:b, h:b, stroke:ink, lw:0.35, fill:"#ffffff"}); ops.push({t:"text", lines:[it], x:m+b+2*k, y:yy, pt:tp, f:"reg", color:ink}); yy += tlh; });
+    if(S.trackEnd.trim()) ops.push({t:"text", lines:[S.trackEnd.trim()], x:m, y:yy, pt:tp, f:"bold", color:ink});
+    tTop -= 1.5*k;
+  }
+
+  // Cartrons
+  const gap = 5*k, top = headB + 4.5*k, bottom = tTop - 1.5*k;
+  const slotH = (bottom - top - gap*(S.perPage-1)) / S.perPage, gw = W - 2*m, N = S.size;
+  const bt = S.bonus.trim(), bF = bt ? fit(bt, gw - 6*k, 20, 7.4*k, 5.5, "reg") : null;
+  const bH = bt ? Math.max(8*k, bF.lines.length*bF.lh + 3.2*k) : 0;
+  const lH = S.numbered ? 4.2*k : 0;
+  cards.forEach((card, ci)=>{
+    const y0 = top + ci*(slotH+gap), gH = slotH - lH - bH, cw = gw/N, ch = gH/N, gy = y0 + lH;
+    if(S.numbered){
+      const t = "CARTRÓ " + String(card.num).padStart(2,"0"), p = 6*k, cs = 0.3*k;
+      ops.push({t:"text", lines:[t], x:W - m - tw(t,p,"bold",cs), y:y0 + lH - 1.3*k, pt:p, f:"bold", color:ink, cs});
+    }
+    const pad = 1.7*k, minPt = 5;
+    let maxPt = Math.min(8.4*k, ch*0.28/PT);
+    card.cells.forEach(t=>{ if(t!==null) maxPt = Math.min(maxPt, fit(t, cw-2*pad, ch-2*pad, maxPt, minPt, "reg").pt); });
+    card.cells.forEach((t,i)=>{
+      const x = m + (i%N)*cw, yy = gy + Math.floor(i/N)*ch;
+      if(t===null){
+        ops.push({t:"rect", x, y:yy, w:cw, h:ch, fill:yellow});
+        const s = Math.min(cw, ch) * 0.66;
+        bombo(ops, x + (cw - s)/2, yy + (ch - s)/2, s, ink, yellow, accent);
+      } else centered(ops, fit(t, cw-2*pad, ch-2*pad, maxPt, minPt, "reg"), x+cw/2, yy+ch/2, ink, "reg");
+    });
+    for(let i=1;i<N;i++){
+      ops.push({t:"line", x1:m+i*cw, y1:gy, x2:m+i*cw, y2:gy+gH, stroke:ink, lw:0.3});
+      ops.push({t:"line", x1:m, y1:gy+i*ch, x2:W-m, y2:gy+i*ch, stroke:ink, lw:0.3});
+    }
+    if(bt){
+      ops.push({t:"rect", x:m, y:gy+gH, w:gw, h:bH, fill:yellow});
+      ops.push({t:"line", x1:m, y1:gy+gH, x2:W-m, y2:gy+gH, stroke:ink, lw:0.6});
+      centered(ops, bF, m+gw/2, gy+gH+bH/2, ink, "reg");
+    }
+    ops.push({t:"rect", x:m, y:gy, w:gw, h:gH+bH, stroke:ink, lw:0.8});
+  });
+  return {W, H, ops};
+}
+/* Logo del bingo cultural: bombo amb boles sobre un suport triangular. */
+function bombo(ops, x0, y0, s, ink, balls, accent, lw){
+  lw = lw || 0.7*s/15;
+  const ix = x0 + s*0.5, iy = y0 + s*0.4;
+  ops.push({t:"circle", x:ix, y:iy, r:s*0.36, stroke:ink, lw, fill:"#ffffff"});
+  [[-0.13,-0.12,0.075],[0.12,-0.16,0.06],[0.06,0.06,0.075],[-0.15,0.11,0.055],[0.21,0.02,0.045]].forEach(([dx,dy,r],i)=>
+    ops.push({t:"circle", x:ix+dx*s, y:iy+dy*s, r:r*s, fill: i===2 ? accent : balls, stroke:ink, lw:lw*0.45}));
+  ops.push({t:"tri", pts:[[ix-s*0.25,y0+s],[ix,y0+s*0.72],[ix+s*0.25,y0+s]], stroke:ink, lw});
+}
+function logo(ops, key, x, y, h, align, col){
+  const L = ASSETS.logos[key], r = L.w/L.h; let lh = h, lw = h*r;
+  ops.push({t:"img", data: col ? L.color : L.bn, x: align==="left" ? x : x-lw, y, w:lw, h:lh});
+}
+
+/* ---------- Previsualització SVG ---------- */
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const FAM = { reg:'font-family="Montserrat, Arial, sans-serif" font-weight="400"', bold:'font-family="Montserrat, Arial, sans-serif" font-weight="700"', anton:'font-family="Anton, Impact, sans-serif" font-weight="400"' };
+function toSVG(L){
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.W} ${L.H}" role="img" aria-label="Previsualització de la pàgina de cartrons"><rect width="${L.W}" height="${L.H}" fill="#fff"/>`;
+  for(const o of L.ops){
+    const st = o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.lw}"` : "";
+    if(o.t==="rect") s += `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="${o.fill||"none"}"${st}/>`;
+    else if(o.t==="line") s += `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}"${st}/>`;
+    else if(o.t==="circle") s += `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${o.fill||"none"}"${st}/>`;
+    else if(o.t==="tri") s += `<polygon points="${o.pts.map(p=>p.join(",")).join(" ")}" fill="#fff"${st} stroke-linejoin="round"/>`;
+    else if(o.t==="img") s += `<image href="${o.data}" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"/>`;
+    else if(o.t==="text"){
+      const a = o.align==="center" ? "middle" : o.align==="right" ? "end" : "start", lh = o.lh || o.pt*PT*1.2;
+      const ls = o.cs ? ` letter-spacing="${o.cs}"` : "";
+      o.lines.forEach((ln,i)=>{ s += `<text x="${o.x}" y="${o.y+i*lh}" ${FAM[o.f||"reg"]} font-size="${o.pt*PT}" fill="${o.color}" text-anchor="${a}"${ls} xml:space="preserve">${esc(ln)}</text>`; });
+    }
+  }
+  return s + "</svg>";
+}
+
+/* ---------- PDF ---------- */
+function buildPDF(){
+  const P = pages(), doc = new jsPDF({unit:"mm", format:S.format, orientation:"portrait", compress:true});
+  registerFonts(doc);
+  doc.setProperties({title:S.title, subject:"Bingo cultural", creator:"Bingo cultural · Adhoc Cultura · Adhoc Menester"});
+  P.forEach((cards, pi)=>{
+    if(pi>0) doc.addPage(S.format, "portrait");
+    for(const o of layoutPage(cards, pi, P.length).ops){
+      if(o.stroke){ doc.setDrawColor(o.stroke); doc.setLineWidth(o.lw); }
+      if(o.fill) doc.setFillColor(o.fill);
+      const mode = o.fill && o.stroke ? "FD" : o.fill ? "F" : "S";
+      if(o.t==="rect") doc.rect(o.x, o.y, o.w, o.h, mode);
+      else if(o.t==="line") doc.line(o.x1, o.y1, o.x2, o.y2);
+      else if(o.t==="circle") doc.circle(o.x, o.y, o.r, mode);
+      else if(o.t==="tri"){ doc.setFillColor("#ffffff"); doc.setLineJoin("round"); const [a,b,c] = o.pts; doc.triangle(a[0],a[1],b[0],b[1],c[0],c[1],"FD"); }
+      else if(o.t==="img") doc.addImage(o.data, "PNG", o.x, o.y, o.w, o.h, undefined, "FAST");
+      else if(o.t==="text"){
+        setF(doc, o.f||"reg", o.pt); doc.setTextColor(o.color);
+        const lh = o.lh || o.pt*PT*1.2;
+        o.lines.forEach((ln,i)=> doc.text(ln, o.x, o.y+i*lh, o.cs ? {align:o.align||"left", charSpace:o.cs} : {align:o.align||"left"}));
+      }
+    }
+  });
+  return doc;
+}
+
+/* ---------- Descàrrega ---------- */
+let downloads = null;
+(async()=>{ try{ if(window.claude && window.claude.use) downloads = await window.claude.use("downloads"); }catch(e){} })();
+const slug = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "bingo";
+async function download(){
+  if(!ready){ showMsg("Encara s’estan carregant les tipografies. Torna-ho a provar d’aquí a un moment."); return; }
+  const btn = $("download"); btn.disabled = true;
+  try{
+    const blob = buildPDF().output("blob"), name = `${slug(S.title)}-${S.count}-cartrons.pdf`;
+    if(downloads){
+      try{ await downloads.save({filename:name, data:blob}); showMsg("PDF desat: "+name, true); }
+      catch(e){ if(e && e.code==="declined") showMsg("Descàrrega cancel·lada."); else plainDownload(blob, name); }
+    } else plainDownload(blob, name);
+  } catch(e){ showMsg("No s’ha pogut generar el PDF. Revisa que totes les caselles tinguin text."); }
+  finally{ btn.disabled = false; }
+}
+function plainDownload(blob, name){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  showMsg("PDF generat: "+name, true);
+}
+let mt; function showMsg(t, ok){ const m = $("msg"); m.textContent = t; m.className = "msg show" + (ok?" ok":""); clearTimeout(mt); mt = setTimeout(()=>m.className="msg", 6000); }
+
+/* ---------- Interfície ---------- */
+const $ = id => document.getElementById(id);
+const FIELDS = ["title","intro","linia","bingo","items","bonus","trackTitle","track","trackEnd"];
+function fillForm(){
+  FIELDS.forEach(id=>$(id).value = S[id]);
+  $("count").value = S.count; $("perPage").value = String(S.perPage); $("format").value = S.format; $("ink").value = S.ink;
+  $("free").checked = S.free; $("numbered").checked = S.numbered; $("showTrack").checked = S.showTrack;
+  document.querySelectorAll("#size button").forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.v===S.size)));
+  $("themes").innerHTML = Object.entries(THEMES).map(([k,t])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${S.theme===k}"><i style="background:${M.dominis[t.domini]}"></i>${t.label}</button>`).join("");
+  $("dominis").innerHTML = Object.entries(M.dominis).map(([k,c])=>`<button type="button" class="dom" data-d="${k}" aria-pressed="${S.domini===k}"><i style="background:${c}"></i>${k}</button>`).join("");
+}
+function render(){
+  const n = itemList().length, need = needed(), c = $("counter");
+  c.className = "counter" + (n < need ? " warn" : "");
+  c.innerHTML = `<span>${n} frases</span><span>${n < need ? `Calen ${need} per cartró, es repetiran frases` : `Cada cartró en fa servir ${need}`}</span>`;
+  save(); updateLink();
+  if(!ready) return;
+  const P = pages(); page = Math.max(0, Math.min(page, P.length-1));
+  $("sheet").innerHTML = toSVG(layoutPage(P[page], page, P.length));
+  $("pageInfo").textContent = `Pàgina ${page+1} de ${P.length}`;
+  $("prev").disabled = page===0; $("next").disabled = page>=P.length-1;
+  $("summary").innerHTML = `<b>${S.count}</b> cartrons de <b>${S.size} × ${S.size}</b> en <b>${P.length}</b> ${P.length===1?"pàgina":"pàgines"} ${S.format.toUpperCase()}. Cada cartró té les caselles en un ordre diferent.`;
+}
+document.addEventListener("click", e=>{
+  const chip = e.target.closest(".chip");
+  if(chip){ const keep = {size:S.size,count:S.count,perPage:S.perPage,format:S.format,ink:S.ink,free:S.free,numbered:S.numbered,showTrack:S.showTrack};
+    S = Object.assign(defaults(chip.dataset.k), keep); page = 0; fillForm(); render(); return; }
+  const d = e.target.closest(".dom");
+  if(d){ S.domini = d.dataset.d; document.querySelectorAll(".dom").forEach(b=>b.setAttribute("aria-pressed", String(b===d))); render(); return; }
+  const sb = e.target.closest("#size button");
+  if(sb){ S.size = +sb.dataset.v; document.querySelectorAll("#size button").forEach(b=>b.setAttribute("aria-pressed", String(b===sb))); render(); }
+});
+FIELDS.forEach(id=>$(id).addEventListener("input", ()=>{ S[id] = $(id).value; render(); }));
+$("count").addEventListener("input", ()=>{ S.count = Math.max(1, Math.min(120, parseInt($("count").value)||1)); render(); });
+$("perPage").addEventListener("change", ()=>{ S.perPage = +$("perPage").value; page = 0; render(); });
+$("format").addEventListener("change", ()=>{ S.format = $("format").value; render(); });
+$("ink").addEventListener("change", ()=>{ S.ink = $("ink").value; render(); });
+["free","numbered","showTrack"].forEach(id=>$(id).addEventListener("change", ()=>{ S[id] = $(id).checked; render(); }));
+$("shuffle").addEventListener("click", ()=>{ S.seed = Math.floor(Math.random()*1e9); render(); });
+$("reset").addEventListener("click", ()=>{ const keep = {size:S.size,count:S.count,perPage:S.perPage,format:S.format,ink:S.ink}; S = Object.assign(defaults(S.theme), keep); fillForm(); render(); showMsg("Textos de la temàtica restaurats.", true); });
+$("download").addEventListener("click", download);
+$("prev").addEventListener("click", ()=>{ page--; render(); });
+$("next").addEventListener("click", ()=>{ page++; render(); });
+function updateLink(){ $("interactiu").href = URL_INTERACTIU + "?tema=" + encodeURIComponent(S.theme) + "&mida=" + S.size; }
+
+load(); fillForm(); render();
+(async()=>{
+  try{
+    if(!jsPDF) throw new Error("jsPDF");
+    await loadAssets();
+    meter = new jsPDF({unit:"mm", format:"a5"}); registerFonts(meter);
+    if(document.fonts && document.fonts.load) await Promise.all(["400 10px Montserrat","700 10px Montserrat","10px Anton"].map(f=>document.fonts.load(f).catch(()=>{})));
+    ready = true; render();
+  }catch(e){
+    $("sheet").innerHTML = `<div class="loading">No s’han pogut carregar els recursos de l’eina (${esc(e.message)}). Comprova que les carpetes <b>fonts</b>, <b>img</b> i <b>lib</b> són al costat de l’index.html.</div>`;
+  }
+})();
+</script>
+</body>
+</html>
